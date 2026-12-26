@@ -1,0 +1,18 @@
+node_modules/
+dist/
+release/
+test-results/
+playwright-report/
+*.log
+.env*
+*.sqlite*
+# never commit the game, bots, maps or replays
+*.jar
+*.class
+*.bc2[0-9]
+*.map2[0-9]
+engine-libs/
+bench/
+matches/
+# local update files
+battlebench-update.zip

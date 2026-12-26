@@ -1,0 +1,33 @@
+import { memo, useEffect, useMemo, useRef, useState } from 'react';
+import { ChevronDown, ChevronRight } from 'lucide-react';
+import { currentOrder, ordersOf, stepPath, type Order, type Orders as Data, type Step } from '../../shared/replay/orders';
+import type { Moment } from '../../shared/replay/world';
+import { plural } from '../../shared/format';
+import { Check, cx, Help } from '../parts/ui';
+import { useSaved } from '../store';
+import { type Game } from './load';
+
+const made = new WeakMap<Game, Map<number, Data>>();
+export function ordersFor(g: Game, u: number): Data { const m = made.get(g) ?? made.set(g, new Map()).get(g)!; return m.get(u) ?? m.set(u, ordersOf(g.d, g.ix, g.scan, u)).get(u)!; }
+const span = (a: number, b: number) => a === b ? `${a}` : `${a} to ${b}`;
+/** What a unit was after over its whole life, and the steps it took for it. The block it is in now is marked and kept in view. */
+export function Orders({ g, u, m, row, tile, playing }: { g: Game; u: number; m: Moment; row: (r: number) => void; tile: (t: number) => void; playing: boolean }) {
+  const o = useMemo(() => ordersFor(g, u), [g, u]), at = currentOrder(o, m.row), [open, setOpen] = useState<Set<number>>(new Set()), [follow, setFollow] = useSaved<boolean>('ordfollow', true), box = useRef<HTMLDivElement>(null), now = at.order >= 0 ? o.list[at.order] : null, step = now && at.step >= 0 ? now.steps[at.step] : null;
+  useEffect(() => setOpen(new Set()), [g, u]); useEffect(() => { if (!follow) return; const c = box.current?.querySelector('.ord.cur'); (c?.querySelector('.step.cur') ?? c)?.scrollIntoView({ block: 'nearest' }); if (c && at.step <= 0) c.scrollIntoView({ block: 'nearest' }); }, [at.order, at.step, u, follow]);
+  const turn = step?.turns.filter(t => t.row < m.row).at(-1), flip = (i: number) => setOpen(s => { const n = new Set(s); if (!n.delete(i)) n.add(i); return n; });
+  const live = useRef({ row, tile, flip, playing }); live.current = { row, tile, flip, playing }; const on = useMemo<On>(() => ({ row: r => live.current.row(r), tile: t => { if (!live.current.playing) live.current.tile(t); }, flip: i => live.current.flip(i) }), []);
+  return <div className="orders"><div className="nowbox">{now ? <><span className="small mute">{o.said ? 'Right now it wants' : 'Right now'}</span><b className="big">{now.title}</b>{turn && <span className="small"><b>{turn.step}</b>{turn.why && <span className="mute">, {turn.why}</span>}</span>}{turn?.not && <span className="small amber">Turned down: {turn.not}</span>}{now.more.length > 0 && <span className="small mute">{now.more.join(', ')}</span>}</> : <span className="mute small">It has not had a turn yet.</span>}</div>
+    <div className="row small"><span className="mute">{o.said ? 'Orders in the words of the bot' : 'Worked out from what it did'}</span><Help>{o.said ? 'The bold line is the goal the bot gave. Below it are the steps it took for that goal, with the moves as compass directions: NE×3 is three tiles north-east.\n\nClick a line to go to that round. The arrow opens every single turn.' : 'This build writes no labels, so nobody can say why it did something. The blocks group what it did.\n\nBuilds with labels show their goal and reasons here.'}</Help><span className="right"><Check on={follow} set={setFollow}>Keep up with the replay</Check></span></div>
+    <div className="ordlist" ref={box} role="list" aria-label={`Orders of ${g.name(u)}`}>{o.list.map((b, i) => <Block key={i} b={b} i={i} said={o.said} cur={i === at.order} step={i === at.order ? at.step : -1} later={i > at.order} open={open.has(i)} now={open.has(i) && i === at.order ? m.row : -1} on={on} />)}{!o.list.length && <p className="small mute">It never had a turn.</p>}</div></div>;
+}
+interface On { row: (r: number) => void; tile: (t: number) => void; flip: (i: number) => void }
+/** drawn again only when something about this block changes, so that a long life does not slow the replay down */
+const Block = memo(function Block({ b, i, said, cur, step, later, open, now, on }: { b: Order; i: number; said: boolean; cur: boolean; step: number; later: boolean; open: boolean; now: number; on: On }) {
+  return <div role="listitem" className={cx('ord', cur && 'cur', later && 'later')} onMouseEnter={() => on.tile(b.tile)} onMouseLeave={() => on.tile(-1)}><div className="row top gap4"><button className="btn plain sm" aria-label={open ? 'Hide the turns' : 'Show every turn'} aria-expanded={open} onClick={() => on.flip(i)}>{open ? <ChevronDown size={13} /> : <ChevronRight size={13} />}</button><button className="ordhead" onClick={() => on.row(b.row)}><span className="row"><b>{b.title}</b><span className="right small mute nowrap">{span(b.from, b.to)}</span></span>{b.path && <span className="dirs">{b.path}</span>}{b.did.length > 0 && <span className="small teal">{b.did.map(x => x.n > 1 ? `${x.t} ×${x.n}` : x.t).join(', ')}</span>}</button></div>
+    {(said || open) && <Steps b={b} all={open} cur={step} said={said} row={on.row} now={now} />}</div>;
+});
+function Steps({ b, all, cur, said, row, now }: { b: Order; all: boolean; cur: number; said: boolean; row: (r: number) => void; now: number }) {
+  const show: { s: Step; i: number }[] = b.steps.map((s, i) => ({ s, i })), cut = !all && show.length > 6 ? cur > 5 ? show.slice(cur - 5, cur + 1) : show.slice(0, 6) : show;
+  return <div className="steps">{cut.map(({ s, i }) => <div key={i}><button className={cx('step', i === cur && 'cur')} onClick={() => row(s.turns[0].row)}><span className="mute num">{s.turns[0].round}</span><span className="grow"><span className={said ? 'strong' : undefined}>{s.title}</span>{s.why && <span className="mute">, {s.why}</span>}{stepPath(s) && <span className="dirs"> {stepPath(s)}</span>}</span>{s.turns.length > 1 && <span className="mute small nowrap">{s.turns.length} turns</span>}</button>
+    {all && s.turns.map(t => <button key={t.row} className={cx('oneturn', t.row === now - 1 && 'cur')} onClick={() => row(t.row)}><span className="mute num">{t.round}</span><span className="grow">{t.go ? `Moved ${t.go} to ${t.x}, ${t.y}` : `At ${t.x}, ${t.y}`}{t.did.length > 0 && <span className="teal">, {t.did.join(', ')}</span>}{t.not && <span className="amber">, turned down: {t.not}</span>}</span><span className="mute small nowrap">{Math.max(0, t.hp)} hp</span></button>)}</div>)}{cut.length < show.length && <span className="small mute" style={{ paddingLeft: 34 }}>and {plural(show.length - cut.length, 'more step')}. The arrow shows all.</span>}{b.not.length > 0 && <span className="small amber" style={{ paddingLeft: 34 }}>Turned down: {b.not.map(x => x.n > 1 ? `${x.t} ×${x.n}` : x.t).join('; ')}</span>}</div>;
+}

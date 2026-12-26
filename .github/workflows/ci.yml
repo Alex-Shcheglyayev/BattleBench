@@ -1,0 +1,48 @@
+name: CI
+on:
+  push: { branches: [main] }
+  pull_request:
+permissions: { contents: read }
+jobs:
+  test:
+    strategy: { fail-fast: false, matrix: { os: [windows-latest, ubuntu-24.04] } }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 21 }
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
+      - name: UI tests
+        if: runner.os == 'Windows'
+        run: npm run test:ui
+      - name: UI tests
+        if: runner.os == 'Linux'
+        run: |
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+          xvfb-run -a -s "-screen 0 2400x1400x24" npm run test:ui
+  package:
+    needs: test
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: npm run dist:win
+      - name: The packaged program starts without a development server
+        shell: pwsh
+        run: node scripts/smoke.mjs release/win-unpacked/Battlebench.exe
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows
+          retention-days: 7
+          path: |
+            release/*.exe
+            release/SHA256SUMS.txt
+            release/CONTENTS.txt

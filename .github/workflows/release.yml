@@ -1,0 +1,26 @@
+name: Release
+on:
+  push: { tags: ['v*.*.*'] }
+permissions: { contents: read }
+jobs:
+  release:
+    runs-on: windows-latest
+    timeout-minutes: 45
+    permissions: { contents: write }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 21 }
+      - name: Tag and package version are the same
+        shell: bash
+        run: test "v$(node -p "require('./package.json').version")" = "$GITHUB_REF_NAME"
+      - run: npm ci
+      - run: npm run check
+      - run: npm run dist:win
+      - run: node scripts/smoke.mjs release/win-unpacked/Battlebench.exe
+      - name: Draft release
+        shell: bash
+        env: { GH_TOKEN: '${{ github.token }}' }
+        run: gh release create "$GITHUB_REF_NAME" release/*.exe release/SHA256SUMS.txt --draft --verify-tag --title "Battlebench ${GITHUB_REF_NAME#v}" --generate-notes

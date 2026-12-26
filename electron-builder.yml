@@ -1,0 +1,32 @@
+appId: io.github.battlebench
+productName: Battlebench
+copyright: Battlebench contributors
+directories: { output: release, buildResources: resources }
+# Only the built app goes in. Everything else in the repository, tests and fixtures included, stays out.
+files:
+  - '!**/*'
+  - dist/**/*
+  - resources/icon.png
+  - package.json
+  - '!node_modules/**/*'
+extraFiles:
+  - { from: LICENSE, to: LICENSE.txt }
+  - { from: THIRD_PARTY_NOTICES.md, to: THIRD_PARTY_NOTICES.md }
+asar: true
+npmRebuild: false
+electronLanguages: [en-US]
+# Taken out of the shipped program: running it as a plain Node process, debugger switches, and loading changed app files
+electronFuses:
+  runAsNode: false
+  enableNodeOptionsEnvironmentVariable: false
+  enableNodeCliInspectArguments: false
+  enableEmbeddedAsarIntegrityValidation: true
+  onlyLoadAppFromAsar: true
+  enableCookieEncryption: true
+win:
+  icon: resources/icon.ico
+  target: [{ target: nsis, arch: [x64] }, { target: portable, arch: [x64] }]
+  requestedExecutionLevel: asInvoker
+nsis: { differentialPackage: false, oneClick: false, perMachine: false, allowToChangeInstallationDirectory: true, deleteAppDataOnUninstall: false, createDesktopShortcut: true, artifactName: 'Battlebench-Setup-${version}-x64.${ext}' }
+portable: { artifactName: 'Battlebench-Portable-${version}-x64.${ext}' }
+publish: null
