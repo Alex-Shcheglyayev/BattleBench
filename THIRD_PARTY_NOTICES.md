@@ -2,7 +2,7 @@
 
 Battlebench contains the software below. The Chromium notices that belong to Electron are in LICENSES.chromium.html next to the program.
 
-Battlebench is an independent project. It contains no code, maps, images or other files from MIT Battlecode, and it is not endorsed by MIT Battlecode. File formats are read by code written for this project from the publicly documented field layout.
+Battlebench is an independent project. It contains no code, maps, images or other files from MIT Battlecode, and it is not endorsed by MIT Battlecode. File formats are read by code written for this project from the publicly documented field layout. The replay map follows the look of the official Battlecode client (GPL-3.0): its colours and drawing rules were studied in the public source and written anew for this project. The pictures are read from the client on your own computer and are not included.
 
 ## react 19.3.1 (MIT)
 

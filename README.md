@@ -13,8 +13,8 @@ Everything happens on your computer. There is no account, no server and no telem
 **Run it from the code.** You need [Git](https://git-scm.com/downloads), [Node.js](https://nodejs.org) 22.12 or newer, the Java 21 JDK and your own Battlecode 2026 project folder.
 
 ```powershell
-git clone https://github.com/OWNER/battlebench.git
-cd battlebench
+git clone https://github.com/Alex-Shcheglyayev/BattleBench.git
+cd BattleBench
 npm install
 npm start
 ```
